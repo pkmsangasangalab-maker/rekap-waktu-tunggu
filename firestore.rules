@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.uid != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidExamStatus(val) {
+      return val is string
+        && val in ['MEMENUHI STANDAR', 'TIDAK MEMENUHI STANDAR', 'DATA TIDAK LENGKAP'];
+    }
+
+    function isValidSourceInput(val) {
+      return val is string
+        && val in ['manual', 'excel_import', 'simulasi'];
+    }
+
+    function isValidLabRecordData(data, userId, recordId) {
+      let requiredFields = [
+        'id',
+        'userId',
+        'kodePemeriksaan',
+        'tanggal',
+        'kategoriId',
+        'kategoriNama',
+        'jamMulai',
+        'jamSelesai',
+        'durasiMenit',
+        'standarMenitSnapshot',
+        'status',
+        'ruangan',
+        'keterangan',
+        'sumberInput',
+        'sourceSignature',
+        'createdBy',
+        'createdAt',
+        'updatedBy',
+        'updatedAt',
+        'syncedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(requiredFields)
+        && data.id == recordId
+        && isValidId(data.id)
+        && data.userId == userId
+        && data.kodePemeriksaan is string && data.kodePemeriksaan.size() >= 1 && data.kodePemeriksaan.size() <= 80
+        && isValidDateString(data.tanggal)
+        && data.kategoriId is string && data.kategoriId.size() >= 1 && data.kategoriId.size() <= 80
+        && data.kategoriNama is string && data.kategoriNama.size() >= 1 && data.kategoriNama.size() <= 160
+        && data.jamMulai is string && data.jamMulai.size() <= 16
+        && data.jamSelesai is string && data.jamSelesai.size() <= 16
+        && (data.durasiMenit == null || (data.durasiMenit is number && data.durasiMenit >= 0 && data.durasiMenit <= 43200))
+        && data.standarMenitSnapshot is number && data.standarMenitSnapshot >= 0 && data.standarMenitSnapshot <= 43200
+        && isValidExamStatus(data.status)
+        && data.ruangan is string && data.ruangan.size() >= 1 && data.ruangan.size() <= 120
+        && data.keterangan is string && data.keterangan.size() <= 400
+        && isValidSourceInput(data.sumberInput)
+        && data.sourceSignature is string && data.sourceSignature.size() <= 128
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.updatedBy is string && data.updatedBy.size() <= 100
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && data.syncedAt == request.time;
+    }
+
+    function isValidLabRecordUpdate(userId, recordId) {
+      let allowedChangedKeys = [
+        'kodePemeriksaan',
+        'tanggal',
+        'kategoriId',
+        'kategoriNama',
+        'jamMulai',
+        'jamSelesai',
+        'durasiMenit',
+        'standarMenitSnapshot',
+        'status',
+        'ruangan',
+        'keterangan',
+        'sumberInput',
+        'sourceSignature',
+        'updatedBy',
+        'updatedAt',
+        'syncedAt'
+      ];
+
+      return isValidLabRecordData(request.resource.data, userId, recordId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedKeys)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function isValidLabRuleData(data, userId, ruleId) {
+      let requiredFields = [
+        'id',
+        'userId',
+        'reportName',
+        'standardMinutes',
+        'keywords',
+        'excludeKeywords',
+        'enabled',
+        'priority',
+        'notes',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(requiredFields)
+        && data.id == ruleId
+        && isValidId(data.id)
+        && data.userId == userId
+        && data.reportName is string && data.reportName.size() >= 1 && data.reportName.size() <= 160
+        && data.standardMinutes is number && data.standardMinutes >= 1 && data.standardMinutes <= 43200
+        && data.keywords is list && data.keywords.size() <= 100
+        && data.excludeKeywords is list && data.excludeKeywords.size() <= 100
+        && data.enabled is bool
+        && data.priority is number && data.priority >= 0 && data.priority <= 1000
+        && data.notes is string && data.notes.size() <= 300
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLabRuleUpdate(userId, ruleId) {
+      let allowedChangedKeys = [
+        'reportName',
+        'standardMinutes',
+        'keywords',
+        'excludeKeywords',
+        'enabled',
+        'priority',
+        'notes',
+        'updatedAt'
+      ];
+
+      return isValidLabRuleData(request.resource.data, userId, ruleId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedKeys)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId;
+    }
+
+    function isValidLabSettingsData(data, userId) {
+      let requiredFields = [
+        'userId',
+        'targetMutuPersen',
+        'namaKepalaLab',
+        'nipKepalaLab',
+        'namaAtlmDefault',
+        'nipAtlmDefault',
+        'alamatPuskesmas',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(requiredFields)
+        && data.userId == userId
+        && data.targetMutuPersen is number && data.targetMutuPersen >= 1 && data.targetMutuPersen <= 100
+        && data.namaKepalaLab is string && data.namaKepalaLab.size() <= 160
+        && data.nipKepalaLab is string && data.nipKepalaLab.size() <= 80
+        && data.namaAtlmDefault is string && data.namaAtlmDefault.size() <= 160
+        && data.nipAtlmDefault is string && data.nipAtlmDefault.size() <= 80
+        && data.alamatPuskesmas is string && data.alamatPuskesmas.size() <= 300
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLabSettingsUpdate(userId) {
+      let allowedChangedKeys = [
+        'targetMutuPersen',
+        'namaKepalaLab',
+        'nipKepalaLab',
+        'namaAtlmDefault',
+        'nipAtlmDefault',
+        'alamatPuskesmas',
+        'updatedAt'
+      ];
+
+      return isValidLabSettingsData(request.resource.data, userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedKeys)
+        && request.resource.data.userId == resource.data.userId;
+    }
+
+    function isValidPortalSystemSettingsMap(settings) {
+      let keys = [
+        'targetMutuPersen',
+        'namaKepalaLab',
+        'nipKepalaLab',
+        'namaAtlmDefault',
+        'nipAtlmDefault',
+        'alamatPuskesmas'
+      ];
+
+      return settings is map
+        && settings.keys().hasAll(keys)
+        && settings.keys().hasOnly(keys)
+        && settings.targetMutuPersen is number && settings.targetMutuPersen >= 1 && settings.targetMutuPersen <= 100
+        && settings.namaKepalaLab is string && settings.namaKepalaLab.size() <= 160
+        && settings.nipKepalaLab is string && settings.nipKepalaLab.size() <= 80
+        && settings.namaAtlmDefault is string && settings.namaAtlmDefault.size() <= 160
+        && settings.nipAtlmDefault is string && settings.nipAtlmDefault.size() <= 80
+        && settings.alamatPuskesmas is string && settings.alamatPuskesmas.size() <= 300;
+    }
+
+    function isValidPortalMetaData(data) {
+      let requiredFields = [
+        'portalId',
+        'ownerUid',
+        'updatedAtMs',
+        'totalRecords',
+        'chunkIds',
+        'rules',
+        'systemSettings',
+        'syncedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(requiredFields)
+        && data.portalId == 'sangasanga'
+        && isValidId(data.ownerUid)
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.totalRecords is number && data.totalRecords >= 0 && data.totalRecords <= 100000
+        && data.chunkIds is list && data.chunkIds.size() <= 250
+        && data.rules is list && data.rules.size() <= 100
+        && isValidPortalSystemSettingsMap(data.systemSettings)
+        && data.syncedAt == request.time;
+    }
+
+    function isValidPortalMetaUpdate() {
+      let allowedChangedKeys = [
+        'updatedAtMs',
+        'totalRecords',
+        'chunkIds',
+        'rules',
+        'systemSettings',
+        'syncedAt'
+      ];
+
+      return isValidPortalMetaData(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedKeys)
+        && request.resource.data.portalId == resource.data.portalId
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    function isValidPortalChunkData(data, docId) {
+      let requiredFields = [
+        'portalId',
+        'ownerUid',
+        'chunkId',
+        'chunkIndex',
+        'records',
+        'syncedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(requiredFields)
+        && data.portalId == 'sangasanga'
+        && isValidId(data.ownerUid)
+        && data.chunkId == docId
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 250
+        && data.records is list && data.records.size() <= 350
+        && data.syncedAt == request.time;
+    }
+
+    function isValidPortalChunkUpdate(docId) {
+      let allowedChangedKeys = [
+        'records',
+        'syncedAt'
+      ];
+
+      return isValidPortalChunkData(request.resource.data, docId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedChangedKeys)
+        && request.resource.data.portalId == resource.data.portalId
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.chunkId == resource.data.chunkId
+        && request.resource.data.chunkIndex == resource.data.chunkIndex;
+    }
+
+    function isPortalAdminOrMetaOwner() {
+      return isSignedIn() && (
+        request.auth.token.email == 'pkmsangasangalab@gmail.com' ||
+        (exists(/databases/$(database)/documents/institution_portal/sangasanga_meta) &&
+         get(/databases/$(database)/documents/institution_portal/sangasanga_meta).data.ownerUid == request.auth.uid)
+      );
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /lab_records/{recordId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(recordId) && isValidLabRecordData(request.resource.data, userId, recordId);
+        allow update: if isOwner(userId) && isValidId(recordId) && isValidLabRecordUpdate(userId, recordId);
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /lab_rules/{ruleId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(ruleId) && isValidLabRuleData(request.resource.data, userId, ruleId);
+        allow update: if isOwner(userId) && isValidId(ruleId) && isValidLabRuleUpdate(userId, ruleId);
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      match /lab_settings/{settingId} {
+        allow get, list: if isOwner(userId) && settingId == 'current';
+        allow create: if isOwner(userId) && settingId == 'current' && isValidLabSettingsData(request.resource.data, userId);
+        allow update: if isOwner(userId) && settingId == 'current' && isValidLabSettingsUpdate(userId);
+        allow delete: if false;
+      }
+    }
+
+    match /institution_portal/{portalDocId} {
+      allow get: if portalDocId == 'sangasanga_meta' || portalDocId.matches('^sangasanga_chunk_[0-9]+$');
+      allow list: if false;
+      allow create: if isSignedIn() && (
+        (portalDocId == 'sangasanga_meta' &&
+          isValidPortalMetaData(request.resource.data) &&
+          (request.auth.token.email == 'pkmsangasangalab@gmail.com' || request.resource.data.ownerUid == request.auth.uid)) ||
+        (portalDocId.matches('^sangasanga_chunk_[0-9]+$') &&
+          isValidPortalChunkData(request.resource.data, portalDocId) &&
+          (request.auth.token.email == 'pkmsangasangalab@gmail.com' ||
+           (request.resource.data.ownerUid == request.auth.uid && isPortalAdminOrMetaOwner())))
+      );
+      allow update: if isSignedIn() && (
+        (portalDocId == 'sangasanga_meta' &&
+          isValidPortalMetaUpdate() &&
+          (request.auth.token.email == 'pkmsangasangalab@gmail.com' || resource.data.ownerUid == request.auth.uid)) ||
+        (portalDocId.matches('^sangasanga_chunk_[0-9]+$') &&
+          isValidPortalChunkUpdate(portalDocId) &&
+          (request.auth.token.email == 'pkmsangasangalab@gmail.com' || resource.data.ownerUid == request.auth.uid))
+      );
+      allow delete: if isSignedIn()
+        && portalDocId.matches('^sangasanga_chunk_[0-9]+$')
+        && (request.auth.token.email == 'pkmsangasangalab@gmail.com' || resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

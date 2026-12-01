@@ -1,0 +1,6 @@
+{
+  "name": "LabRekap — Rekapitulasi Waktu Tunggu Laboratorium",
+  "description": "Aplikasi pengolah data Excel pasien laboratorium menjadi laporan rekapitulasi capaian waktu tunggu sesuai standar pemeriksaan yang dapat disesuaikan, disalin, dan diunduh sebagai Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

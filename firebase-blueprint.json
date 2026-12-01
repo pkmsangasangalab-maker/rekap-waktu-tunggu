@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "LabExamRecord": {
+      "title": "LabExamRecord",
+      "description": "Data transaksi waktu tunggu pemeriksaan laboratorium UPTD Puskesmas Sanga-Sanga",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "UUID unik record" },
+        "userId": { "type": "string", "description": "UID pemilik dokumen Firebase Auth" },
+        "kodePemeriksaan": { "type": "string", "description": "Kode registrasi internal (non-PII)" },
+        "tanggal": { "type": "string", "description": "Tanggal pemeriksaan YYYY-MM-DD" },
+        "kategoriId": { "type": "string", "description": "ID kategori pemeriksaan" },
+        "kategoriNama": { "type": "string", "description": "Nama kategori pemeriksaan" },
+        "jamMulai": { "type": "string", "description": "Jam mulai HH:mm atau HH:mm:ss" },
+        "jamSelesai": { "type": "string", "description": "Jam selesai HH:mm atau HH:mm:ss" },
+        "durasiMenit": { "type": ["number", "null"], "description": "Durasi waktu tunggu dalam menit" },
+        "standarMenitSnapshot": { "type": "number", "description": "Standar menit saat pencatatan" },
+        "status": {
+          "type": "string",
+          "enum": ["MEMENUHI STANDAR", "TIDAK MEMENUHI STANDAR", "DATA TIDAK LENGKAP"],
+          "description": "Status kepatuhan waktu tunggu"
+        },
+        "ruangan": { "type": "string", "description": "Ruangan pengirim" },
+        "keterangan": { "type": "string", "description": "Catatan pemeriksaan" },
+        "sumberInput": {
+          "type": "string",
+          "enum": ["manual", "excel_import", "simulasi"],
+          "description": "Sumber pencatatan data"
+        },
+        "sourceSignature": { "type": "string", "description": "Sidik jari deduplikasi impor Excel" },
+        "createdBy": { "type": "string", "description": "Username operator pembuat" },
+        "createdAt": { "type": "string", "description": "ISO timestamp pembuatan" },
+        "updatedBy": { "type": "string", "description": "Username operator pengubah" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp pembaruan" },
+        "syncedAt": { "type": "string", "format": "date-time", "description": "Server timestamp sinkronisasi" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "kodePemeriksaan",
+        "tanggal",
+        "kategoriId",
+        "kategoriNama",
+        "jamMulai",
+        "jamSelesai",
+        "durasiMenit",
+        "standarMenitSnapshot",
+        "status",
+        "ruangan",
+        "keterangan",
+        "sumberInput",
+        "sourceSignature",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "syncedAt"
+      ]
+    },
+    "LabRule": {
+      "title": "LabRule",
+      "description": "Aturan kategori dan standar waktu tunggu pemeriksaan laboratorium",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "ID kategori pemeriksaan" },
+        "userId": { "type": "string", "description": "UID pemilik dokumen" },
+        "reportName": { "type": "string", "description": "Nama tampilan kategori pada laporan" },
+        "standardMinutes": { "type": "number", "description": "Standar maksimal waktu tunggu (1-43200 menit)" },
+        "keywords": { "type": "array", "items": { "type": "string" }, "description": "Kata kunci deteksi pemeriksaan" },
+        "excludeKeywords": { "type": "array", "items": { "type": "string" }, "description": "Kata kunci pengecualian" },
+        "enabled": { "type": "boolean", "description": "Status aktif kategori" },
+        "priority": { "type": "number", "description": "Prioritas pencocokan kategori" },
+        "notes": { "type": "string", "description": "Catatan standar" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "reportName",
+        "standardMinutes",
+        "keywords",
+        "excludeKeywords",
+        "enabled",
+        "priority",
+        "notes",
+        "updatedAt"
+      ]
+    },
+    "LabSettings": {
+      "title": "LabSettings",
+      "description": "Pengaturan target mutu dan identitas penanda tangan laporan Puskesmas",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID pemilik dokumen" },
+        "targetMutuPersen": { "type": "number", "description": "Target persentase kepatuhan (1-100)" },
+        "namaKepalaLab": { "type": "string", "description": "Nama Penanggung Jawab / Kepala Lab" },
+        "nipKepalaLab": { "type": "string", "description": "NIP Kepala Lab" },
+        "namaAtlmDefault": { "type": "string", "description": "Nama Petugas ATLM penanda tangan" },
+        "nipAtlmDefault": { "type": "string", "description": "NIP Petugas ATLM" },
+        "alamatPuskesmas": { "type": "string", "description": "Alamat kop laporan Puskesmas" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan" }
+      },
+      "required": [
+        "userId",
+        "targetMutuPersen",
+        "namaKepalaLab",
+        "nipKepalaLab",
+        "namaAtlmDefault",
+        "nipAtlmDefault",
+        "alamatPuskesmas",
+        "updatedAt"
+      ]
+    },
+    "PortalMeta": {
+      "title": "PortalMeta",
+      "description": "Metadata sinkronisasi portal institusi (non-PII) untuk pemulihan cold-start server & PERMATA LAB",
+      "type": "object",
+      "properties": {
+        "portalId": { "type": "string", "description": "ID portal institusi (sangasanga)" },
+        "ownerUid": { "type": "string", "description": "UID pemilik utama portal terverifikasi" },
+        "updatedAtMs": { "type": "number", "description": "Epoch milidetik pembaruan terakhir" },
+        "totalRecords": { "type": "number", "description": "Total transaksi non-PII tersimpan" },
+        "chunkIds": { "type": "array", "items": { "type": "string" }, "description": "Daftar ID dokumen chunk aktif" },
+        "rules": { "type": "array", "description": "Daftar standar waktu tunggu aktif" },
+        "systemSettings": { "type": "object", "description": "Pengaturan mutu & kop laporan Puskesmas" },
+        "syncedAt": { "type": "string", "format": "date-time", "description": "Server timestamp sinkronisasi" }
+      },
+      "required": [
+        "portalId",
+        "ownerUid",
+        "updatedAtMs",
+        "totalRecords",
+        "chunkIds",
+        "rules",
+        "systemSettings",
+        "syncedAt"
+      ]
+    },
+    "PortalChunk": {
+      "title": "PortalChunk",
+      "description": "Potongan data transaksi non-PII (maks 350 record per dokumen) untuk pemulihan cepat server",
+      "type": "object",
+      "properties": {
+        "portalId": { "type": "string", "description": "ID portal institusi (sangasanga)" },
+        "ownerUid": { "type": "string", "description": "UID pemilik dokumen" },
+        "chunkId": { "type": "string", "description": "ID dokumen chunk (sangasanga_chunk_N)" },
+        "chunkIndex": { "type": "number", "description": "Indeks urutan chunk (0..250)" },
+        "records": { "type": "array", "description": "Daftar ringkasan transaksi non-PII (tanpa nama pasien/catatan bebas)" },
+        "syncedAt": { "type": "string", "format": "date-time", "description": "Server timestamp sinkronisasi" }
+      },
+      "required": [
+        "portalId",
+        "ownerUid",
+        "chunkId",
+        "chunkIndex",
+        "records",
+        "syncedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/lab_records/{recordId}": {
+      "schema": { "$ref": "#/entities/LabExamRecord" },
+      "description": "Transaksi waktu tunggu laboratorium milik pengguna terautentikasi"
+    },
+    "/users/{userId}/lab_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/LabRule" },
+      "description": "Standar kategori waktu tunggu milik pengguna terautentikasi"
+    },
+    "/users/{userId}/lab_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/LabSettings" },
+      "description": "Pengaturan mutu dan identitas penanda tangan milik pengguna terautentikasi"
+    },
+    "/institution_portal/{portalDocId}": {
+      "schema": { "$ref": "#/entities/PortalMeta" },
+      "description": "Cermin non-PII institusional (sangasanga_meta & sangasanga_chunk_N) untuk pemulihan cold-start server & integrasi PERMATA LAB"
+    }
+  }
+}
